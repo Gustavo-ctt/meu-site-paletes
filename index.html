@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Controle de Paletes</title>
+<style>
+  :root{
+    --bg:#141414; --panel:#1c1c1c; --text:#f5f5f5; --muted:#bdbdbd;
+    --red:#e50914; --red-hover:#f40612; --line:#2b2b2b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:var(--red);padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+  header h1{margin:0;font-size:20px;letter-spacing:.3px}
+  header .user{font-size:14px;opacity:.9}
+  .container{max-width:1000px;margin:24px auto;padding:20px;background:var(--panel);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  h2{margin:0 0 14px;color:var(--red);font-size:18px}
+  .row{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  label{font-size:12px;color:var(--muted)}
+  input,select{width:100%;margin-top:6px;background:#2a2a2a;border:1px solid var(--line);color:var(--text);
+    padding:10px 12px;border-radius:10px;font-size:14px;outline:none}
+  input:focus,select:focus{border-color:var(--red)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  button{background:var(--red);border:none;color:#fff;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+  button:hover{background:var(--red-hover)}
+  .muted{color:var(--muted);font-size:13px}
+  .hidden{display:none}
+  table{width:100%;border-collapse:collapse;margin-top:14px}
+  th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:center;font-size:14px}
+  th{background:#222;color:#fff;position:sticky;top:0}
+  .pill{background:#222;border:1px solid var(--line);padding:8px 12px;border-radius:999px;display:inline-block}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:#222;border:1px solid var(--line);padding:14px;border-radius:12px}
+  .right{display:flex;gap:8px;align-items:center}
+  .link{background:none;border:1px solid var(--line);color:#fff}
+  .link:hover{border-color:#555}
+  @media (max-width:720px){
+    .row,.grid-3{grid-template-columns:1fr}
+    header{flex-direction:column;align-items:flex-start;gap:8px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Controle de Paletes</h1>
+  <div class="user" id="headerUser">Não logado</div>
+</header>
+
+<div class="container" id="authBox">
+  <h2>Acesso</h2>
+  <div class="actions" style="margin-bottom:10px">
+    <button id="btnTabLogin">Login</button>
+    <button class="link" id="btnTabCadastro">Cadastre-se</button>
+    <span class="muted">Dica: usuário padrão <b>admin</b> / senha <b>1234</b> (criado automaticamente se não houver usuários).</span>
+  </div>
+
+  <form id="formLogin">
+    <div class="row">
+      <div>
+        <label>Usuário</label>
+        <input id="loginUsuario" autocomplete="username" required/>
+      </div>
+      <div>
+        <label>Senha</label>
+        <input id="loginSenha" type="password" autocomplete="current-password" required/>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button type="submit">Entrar</button>
+    </div>
+  </form>
+
+  <form id="formCadastro" class="hidden">
+    <div class="row">
+      <div>
+        <label>Novo usuário</label>
+        <input id="cadUsuario" required/>
+      </div>
+      <div>
+        <label>Senha</label>
+        <input id="cadSenha" type="password" required/>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button type="submit">Criar conta</button>
+    </div>
+  </form>
+</div>
+
+<div class="container hidden" id="appBox">
+  <div class="actions" style="justify-content:space-between;margin-bottom:10px">
+    <div class="pill">Saldo geral: <b><span id="saldoGeral">0</span></b> paletes</div>
+    <div class="right">
+      <button id="btnExport">Exportar CSV</button>
+      <button class="link" id="btnLogout">Sair</button>
+    </div>
+  </div>
+
+  <h2>Lançar movimento</h2>
+  <form id="formMov">
+    <div class="row">
+      <div>
+        <label>Operação</label>
+        <select id="opOperacao" required></select>
+      </div>
+      <div>
+        <label>Tipo</label>
+        <select id="opTipo" required>
+          <option value="entrada">Entrada</option>
+          <option value="saida">Saída</option>
+        </select>
+      </div>
+      <div>
+        <label>Quantidade</label>
+        <input id="opQtd" type="number" inputmode="numeric" min="1" step="1" required placeholder="ex.: 20"/>
+      </div>
+      <div>
+        <label>Observação (opcional)</label>
+        <input id="opObs" placeholder="NF, Placa, Observações"/>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:12px">
+      <button type="submit">Registrar</button>
+      <span class="muted">Usuário logado: <b id="usuarioLogado"></b></span>
+    </div>
+  </form>
+
+  <h2>Resumo por operação</h2>
+  <div class="grid-3" id="cardsResumo"></div>
+
+  <h2 style="margin-top:18px">Movimentos</h2>
+  <div style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:12px">
+    <table>
+      <thead>
+        <tr>
+          <th>Data/Hora</th>
+          <th>Usuário</th>
+          <th>Operação</th>
+          <th>Tipo</th>
+          <th>Qtd</th>
+          <th>Saldo Operação</th>
+          <th>Saldo Geral</th>
+          <th>Obs.</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyMov"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEYS = {
+  users: "palete_usuarios",
+  session: "palete_usuario_logado",
+  moves: "palete_movimentos"
+};
+const OPERACOES = ["Santa Helena","Bombril","Unilever","Química Amparo","Suzano","Fugini","Cepera","DMG"];
+let usuarios = [], usuarioLogado = null, movimentos = [];
+const $ = sel => document.querySelector(sel);
+
+function loadState(){
+  usuarios = JSON.parse(localStorage.getItem(STORAGE_KEYS.users) || "[]");
+  if(!usuarios.length){ usuarios.push({u:"admin",p:"1234"}); saveUsers(); }
+  const sess = localStorage.getItem(STORAGE_KEYS.session);
+  usuarioLogado = sess ? JSON.parse(sess) : null;
+  movimentos = JSON.parse(localStorage.getItem(STORAGE_KEYS.moves) || "[]");
+}
+function saveUsers(){ localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(usuarios)); }
+function saveSession(){ usuarioLogado ? localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(usuarioLogado)) : localStorage.removeItem(STORAGE_KEYS.session); }
+function saveMoves(){ localStorage.setItem(STORAGE_KEYS.moves, JSON.stringify(movimentos)); }
+const fmt=n=>Number(n).toLocaleString('pt-BR');
+const nowISO=()=>new Date().toISOString();
+const isoToLocal=iso=>new Date(iso).toLocaleString();
+
+function renderAuthVisibility(){
+  if(usuarioLogado){
+    $("#authBox").classList.add("hidden");
+    $("#appBox").classList.remove("hidden");
+    $("#headerUser").textContent = `Logado como: ${usuarioLogado.u}`;
+    $("#usuarioLogado").textContent = usuarioLogado.u;
+    renderApp();
+  }else{
+    $("#authBox").classList.remove("hidden");
+    $("#appBox").classList.add("hidden");
+    $("#headerUser").textContent = "Não logado";
+  }
+}
+
+$("#btnTabLogin").addEventListener("click",()=>{$("#formLogin").classList.remove("hidden");$("#formCadastro").classList.add("hidden");});
+$("#btnTabCadastro").addEventListener("click",()=>{$("#formCadastro").classList.remove("hidden");$("#formLogin").classList.add("hidden");});
+
+$("#formCadastro").addEventListener("submit",(e)=>{
+  e.preventDefault();
+  const u=$("#cadUsuario").value.trim(),p=$("#cadSenha").value;
+  if(!u||!p)return alert("Preencha usuário e senha.");
+  if(usuarios.some(x=>x.u.toLowerCase()===u.toLowerCase()))return alert("Este usuário já existe.");
+  usuarios.push({u,p}); saveUsers(); alert("Usuário criado com sucesso! Faça login."); $("#btnTabLogin").click();
+});
+
+$("#formLogin").addEventListener("submit",(e)=>{
+  e.preventDefault();
+  const u=$("#loginUsuario").value.trim(),p=$("#loginSenha").value,ok=usuarios.find(x=>x.u===u&&x.p===p);
+  if(!ok)return alert("Usuário ou senha inválidos.");
+  usuarioLogado={u}; saveSession(); renderAuthVisibility();
+});
+
+$("#btnLogout").addEventListener("click",()=>{usuarioLogado=null; saveSession(); renderAuthVisibility();});
+
+/* APP */
+function renderOperacoesOptions(){
+  const sel=$("#opOperacao");
+  sel.innerHTML=`<option value="" disabled selected>Selecione...</option>`+OPERACOES.map(op=>`<option value="${op}">${op}</option>`).join("");
+}
+
+function calcularSaldos(){
+  const ops={}; OPERACOES.forEach(op=>ops[op]={entrada:0,saida:0,saldo:0}); let saldoGeral=0;
+  movimentos.forEach(m=>{
+    if(!ops[m.operacao])ops[m.operacao]={entrada:0,saida:0,saldo:0};
+    if(m.tipo==="entrada"){ops[m.operacao].entrada+=m.quantidade; saldoGeral+=m.quantidade;}
+    else{ops[m.operacao].saida+=m.quantidade; saldoGeral-=m.quantidade;}
+    ops[m.operacao].saldo=ops[m.operacao].entrada-ops[m.operacao].saida;
+  });
+  return {ops,saldoGeral};
+}
+
+function renderResumo(){
+  const {ops,saldoGeral}=calcularSaldos(); $("#saldoGeral").textContent=fmt(saldoGeral);
+  const cards=$("#cardsResumo"); cards.innerHTML="";
+  Object.keys(ops).forEach(op=>{
+    const {entrada,saida,saldo}=ops[op];
+    const div=document.createElement("div"); div.className="card";
+    div.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>${op}</strong><span class="pill">Saldo: <b>${fmt(saldo)}</b></span></div>
+      <div class="row" style="grid-template-columns:repeat(3,1fr)">
+        <div><small class="muted">Entradas</small><div><b>${fmt(entrada)}</b></div></div>
+        <div><small class="muted">Saídas</small><div><b>${fmt(saida)}</b></div></div>
+        <div><small class="muted">Saldo</small><div><b>${fmt(saldo)}</b></div></div>
+      </div>`;
+    cards.appendChild(div);
+  });
+}
+
+function renderTabela(){
+  const {ops}=calcularSaldos(); let saldoGeral=0;
+  const tb=$("#tbodyMov"); tb.innerHTML=""; let saldoOpMap={};
+
+  movimentos.forEach((m,i)=>{
+    if(!saldoOpMap[m.operacao]) saldoOpMap[m.operacao]=0;
+    saldoOpMap[m.operacao]+=(m.tipo==="entrada"? m.quantidade:-m.quantidade);
+    saldoGeral+=(m.tipo==="entrada"? m.quantidade:-m.quantidade);
+    const saldoOp=saldoOpMap[m.operacao];
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${isoToLocal(m.dataISO)}</td>
+      <td>${m.usuario}</td>
+      <td>${m.operacao}</td>
+      <td>${m.tipo}</td>
+      <td>${fmt(m.quantidade)}</td>
+      <td>${fmt(saldoOp)}</td>
+      <td>${fmt(saldoGeral)}</td>
+      <td>${m.obs||""}</td>
+      <td>
+        <button class="link btnEdit" data-idx="${i}">Editar</button>
+        <button class="link btnDel" data-idx="${i}">Excluir</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+
+  document.querySelectorAll(".btnEdit").forEach(btn=>{
+    btn.addEventListener("click",()=>{const idx=Number(btn.dataset.idx); const m=movimentos[idx];
+      $("#opOperacao").value=m.operacao; $("#opTipo").value=m.tipo; $("#opQtd").value=m.quantidade; $("#opObs").value=m.obs||"";
+      $("#formMov").dataset.editIdx=idx; window.scrollTo({top:0,behavior:"smooth"}); });
+  });
+
+  document.querySelectorAll(".btnDel").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const idx=Number(btn.dataset.idx);
+      if(confirm("Deseja realmente excluir este movimento?")){
+        movimentos.splice(idx,1); saveMoves(); renderApp();
+      }
+    });
+  });
+}
+
+function renderApp(){ renderOperacoesOptions(); renderResumo(); renderTabela(); }
+
+$("#formMov").addEventListener("submit",(e)=>{
+  e.preventDefault(); if(!usuarioLogado) return alert("Faça login para registrar.");
+  const operacao=$("#opOperacao").value, tipo=$("#opTipo").value, qtd=Number($("#opQtd").value), obs=$("#opObs").value.trim();
+  if(!operacao){return alert("Selecione a operação.");}
+  if(!qtd || qtd<1 || !Number.isFinite(qtd)){return alert("Informe uma quantidade válida (>=1).");}
+  const {ops}=calcularSaldos(); const saldoOpAtual=(ops[operacao]?.entrada||0)-(ops[operacao]?.saida||0);
+  if(tipo==="saida" && qtd>saldoOpAtual){
+    if(!confirm(`Saída (${qtd}) maior que saldo atual (${saldoOpAtual}). Continuar?`)){return;}
+  }
+  const editIdx=$("#formMov").dataset.editIdx;
+  if(editIdx!==undefined){
+    movimentos[editIdx]={...movimentos[editIdx], operacao, tipo, quantidade:Math.trunc(qtd), obs}; delete $("#formMov").dataset.editIdx;
+  }else{
+    movimentos.push({ts:Date.now(),dataISO:nowISO(),usuario:usuarioLogado.u,operacao,tipo,quantidade:Math.trunc(qtd),obs});
+  }
+  saveMoves(); $("#opQtd").value=""; $("#opObs").value=""; $("#opOperacao").value=""; $("#opTipo").value="entrada"; renderApp();
+});
+
+$("#btnExport").addEventListener("click",()=>{
+  if(!movimentos.length) return alert("Não há registros para exportar.");
+  let csv="Data,Usuário,Operação,Tipo,Quantidade,Observação\n";
+  movimentos.forEach(m=>{csv+=`"${isoToLocal(m.dataISO)}","${m.usuario}","${m.operacao}","${m.tipo}",${m.quantidade},"${(m.obs||"").replace(/"/g,'""')}"\n`;});
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}); const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download="relatorio_paletes.csv"; a.click(); URL.revokeObjectURL(url);
+});
+
+/* BOOT */
+loadState(); renderAuthVisibility();
+</script>
+</body>
+</html>
